@@ -1,0 +1,32 @@
+# Local / secrets
+.venv/
+local.properties
+*.iml
+.idea/
+.kotlin/
+.gradle/
+**/build/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Models (too large for git; keep locally / Release assets)
+models/
+*.safetensors
+*.onnx
+*.onnx_data
+*.pte
+*.wav
+!app/src/main/assets/**/*.wav
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+outputs/
+export/
+*.egg-info/
+
+# OS
+.DS_Store
+Thumbs.db
