@@ -1,0 +1,45 @@
+name: Persian Chatterbox v5 WAV Fix
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply v4 and fix WAV
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, textwrap, subprocess
+          src = pathlib.Path('.github/workflows/android-persian-v4.yml').read_text()
+          for name in ['Apply Persian ONNX Android patch', 'Register Android TTS engine']:
+              step = next(s for s in re.split(r'(?m)^      - ', src) if s.startswith('name: '+name+'\n'))
+              script = textwrap.dedent(step.split('        run: |\n',1)[1])
+              if name.startswith('Register'):
+                  script = script.replace('versionCode = 4','versionCode = 5').replace('4.0.0-engine','5.0.0-wav-fix')
+              subprocess.run(['bash','-e','-c',script],check=True)
+          p = pathlib.Path('app/src/main/java/com/parhamfdi/persiantts/tts/ChatterboxEngine.kt')
+          s = p.read_text()
+          old = 'require(format==1&&bits==16&&channels>0&&sr>0&&dataSize>0){"Reference must be PCM16 WAV"}'
+          new = 'require(((format==1&&bits==16)||(format==3&&bits==32))&&channels>0&&sr>0&&dataSize>0){"Reference must be PCM16 or Float32 WAV"}'
+          assert s.count(old)==1
+          s=s.replace(old,new)
+          old = 'val a=FloatArray(dataSize/(2*channels)){i->var s=0;for(c in 0 until channels)s+=b.getShort(dataStart+2*(i*channels+c)).toInt();s/(channels*32768f)}'
+          new = 'val width=bits/8;val frame=width*channels;require(dataSize%frame==0);val a=FloatArray(dataSize/frame){i->var sum=0.0;for(c in 0 until channels){val off=dataStart+width*(i*channels+c);val v=if(format==1)b.getShort(off).toFloat()/32768f else b.getFloat(off);sum+=if(v.isFinite())v.toDouble() else 0.0};(sum/channels).coerceIn(-1.0,1.0).toFloat()}'
+          assert s.count(old)==1
+          p.write_text(s.replace(old,new))
+          PY
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+      - name: Build debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: persian-tts-v5-wav-fix
+          path: app/build/outputs/apk/debug/app-debug.apk
